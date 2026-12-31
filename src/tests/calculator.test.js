@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const { spawnSync } = require("node:child_process");
 const path = require("node:path");
 const { describe, it } = require("node:test");
-const { calculate } = require("../calculator");
+const { calculate, modulo, power, squareRoot } = require("../calculator");
 
 const calculatorPath = path.join(__dirname, "..", "calculator.js");
 
@@ -11,6 +11,8 @@ const examples = [
   [10, "-", 4, 6],
   [45, "*", 2, 90],
   [20, "/", 5, 4],
+  [17, "%", 5, 2],
+  [2, "^", 3, 8],
 ];
 
 function runCalculator(args) {
@@ -42,9 +44,33 @@ describe("calculate", () => {
     });
   });
 
-  it("rejects operators other than the four supported operations", () => {
-    assert.throws(() => calculate(5, "%", 2), {
-      message: 'Unsupported operator. Use "+", "-", "*", or "/".',
+  it("rejects unsupported operators", () => {
+    assert.throws(() => calculate(5, "?", 2), {
+      message: 'Unsupported operator. Use "+", "-", "*", "/", "%", "^", "**", or "sqrt".',
+    });
+  });
+
+  it("supports modulo and exponentiation", () => {
+    assert.equal(modulo(17, 5), 2);
+    assert.equal(power(2, 3), 8);
+    assert.equal(calculate(2, "**", 10), 1024);
+  });
+
+  it("supports square roots", () => {
+    assert.equal(squareRoot(16), 4);
+    assert.equal(calculate(9, "sqrt"), 3);
+    assert.equal(calculate(0, "√"), 0);
+  });
+
+  it("rejects modulo by zero", () => {
+    assert.throws(() => modulo(20, 0), {
+      message: "Cannot calculate modulo with zero.",
+    });
+  });
+
+  it("rejects square roots of negative numbers", () => {
+    assert.throws(() => squareRoot(-1), {
+      message: "Cannot calculate the square root of a negative number.",
     });
   });
 
@@ -93,5 +119,22 @@ describe("calculator CLI", () => {
 
     assert.equal(result.status, 1);
     assert.match(result.stderr, /Cannot divide by zero/);
+  });
+
+  it("prints modulo and square root results", () => {
+    const moduloResult = runCalculator(["17", "%", "5"]);
+    assert.equal(moduloResult.status, 0, moduloResult.stderr);
+    assert.equal(moduloResult.stdout.trim(), "2");
+
+    const squareRootResult = runCalculator(["16", "sqrt"]);
+    assert.equal(squareRootResult.status, 0, squareRootResult.stderr);
+    assert.equal(squareRootResult.stdout.trim(), "4");
+  });
+
+  it("reports negative square roots", () => {
+    const result = runCalculator(["-1", "sqrt"]);
+
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /square root of a negative number/);
   });
 });
